@@ -20,6 +20,7 @@ from magma import (
     MemoryGraph,
     MemoryNode,
     NodeKind,
+    NodeNotFoundError,
     TemporalOrderError,
 )
 
@@ -205,3 +206,48 @@ def test_semantic_links_require_events():
 
     with pytest.raises(ValueError, match="event"):
         graph.link_semantic(event.id, entity.id, 0.9)
+
+
+def test_in_edges_and_backward_causal_temporal_traversal() -> None:
+    graph = MemoryGraph()
+    e1 = graph.append_event("Heavy rain started", timestamp=100.0)
+    e2 = graph.append_event("Street flooded", timestamp=200.0)
+    e3 = graph.append_event("Bought an umbrella", timestamp=300.0)
+
+    # Causal links can skip temporal neighbors or differ in confidence
+    graph.link_causal(e1.id, e2.id, confidence=0.9, evidence="rain -> flood")
+    graph.link_causal(e1.id, e3.id, confidence=0.75, evidence="rain -> umbrella")
+
+    # Querying incoming edges on e3 ("why did I buy an umbrella?")
+    incoming = graph.in_edges(e3.id)
+    assert [(edge.source, edge.type, edge.weight) for edge in incoming] == [
+        (e2.id, EdgeType.TEMPORAL, 1.0),
+        (e1.id, EdgeType.CAUSAL, 0.75),
+    ]
+
+    # Filtering strictly by CAUSAL returns the root cause directly
+    causal_causes = graph.in_neighbors(e3.id, edge_types=EdgeType.CAUSAL)
+    assert [node.id for node in causal_causes] == [e1.id]
+
+    # Filtering strictly by TEMPORAL walks backwards chronologically
+    prev_events = graph.in_neighbors(e3.id, edge_types="temporal")
+    assert [node.id for node in prev_events] == [e2.id]
+
+
+def test_in_neighbors_deduplicates_multiedge_predecessors() -> None:
+    graph = MemoryGraph()
+    e1 = graph.append_event("Missed alarm", timestamp=10.0)
+    e2 = graph.append_event("Late to meeting", timestamp=20.0)
+    # e1 -> e2 now has both a TEMPORAL (1.0) and a CAUSAL (0.85) edge
+    graph.link_causal(e1.id, e2.id, confidence=0.85)
+
+    assert len(graph.in_edges(e2.id)) == 2
+    assert [node.id for node in graph.in_neighbors(e2.id)] == [e1.id]
+
+
+def test_in_edges_raises_on_unknown_node() -> None:
+    graph = MemoryGraph()
+    with pytest.raises(NodeNotFoundError):
+        graph.in_edges("evt_9999")
+    with pytest.raises(NodeNotFoundError):
+        graph.in_neighbors("evt_9999")

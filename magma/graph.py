@@ -526,6 +526,50 @@ class MemoryGraph:
             result.append(self._nodes[edge.target])
         return result
 
+    def in_edges(
+        self,
+        node_id: str,
+        edge_types: EdgeType | str | Iterable[EdgeType | str] | None = None,
+    ) -> list[MemoryEdge]:
+        """Return incoming edges, strongest first, optionally filtered by type."""
+        self._require(node_id)
+        allowed = _normalize_edge_types(edge_types)
+
+        edges: list[MemoryEdge] = []
+        for source, _, _, data in self._graph.in_edges(
+            node_id, keys=True, data=True
+        ):
+            edge_type = EdgeType(data["type"])
+            if allowed is not None and edge_type not in allowed:
+                continue
+            edges.append(
+                MemoryEdge(
+                    source=source,
+                    target=node_id,
+                    type=edge_type,
+                    weight=float(data["weight"]),
+                    attributes=dict(data.get("attributes", {})),
+                )
+            )
+
+        edges.sort(key=lambda edge: (-edge.weight, edge.type.value, edge.source))
+        return edges
+
+    def in_neighbors(
+        self,
+        node_id: str,
+        edge_types: EdgeType | str | Iterable[EdgeType | str] | None = None,
+    ) -> list[MemoryNode]:
+        """Return distinct predecessor nodes in incoming edge-priority order."""
+        seen: set[str] = set()
+        result: list[MemoryNode] = []
+        for edge in self.in_edges(node_id, edge_types):
+            if edge.source in seen:
+                continue
+            seen.add(edge.source)
+            result.append(self._nodes[edge.source])
+        return result
+
     def has_edge(
         self, source: str, target: str, edge_type: EdgeType | str
     ) -> bool:
