@@ -4,7 +4,7 @@
 
 Independent implementation of *MAGMA: A Multi-Graph based Agentic Memory Architecture for AI Agents* (Jiang et al., ACL 2026).
 
-**Status:** graph store implemented. Retrieval pipeline planned.
+**Status:** graph store and provider configuration implemented. Retrieval pipeline planned.
 
 [![Paper](https://img.shields.io/badge/arXiv-2601.03236-b31b1b)](https://arxiv.org/abs/2601.03236)
 [![Conference](https://img.shields.io/badge/ACL-2026-blue)](https://aclanthology.org/2026.acl-long.1709/)
@@ -73,6 +73,8 @@ Four relations share the same node set.
 Causal direction is semantic. It does not have to match temporal direction.
 
 Weights are bounded scores in `(0, 1]`. They are not probabilities.
+
+Forward and backward edge access is **Implemented** in `magma/graph.py`. `out_edges()` and `neighbors()` follow stored direction; `in_edges()` and `in_neighbors()` return predecessors. Edges are ordered by descending weight, then edge type, then the far endpoint id, so traversal is deterministic.
 
 ## 4. Invariants
 
@@ -193,6 +195,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | Temporal order validation | **Implemented** | `tests/test_graph.py` |
 | Entity-name deduplication | **Implemented** | `tests/test_graph.py` |
 | Weight validation | **Implemented** | `tests/test_graph.py` |
+| Provider configuration | **Implemented** | `magma/config.py` (inline self-check; dedicated tests planned) |
 | Embedding backends | Planned | none |
 | Semantic edge construction | Planned | none |
 | Fast-path ingestion | Planned | none |
@@ -208,7 +211,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | LoCoMo evaluation | Planned | none |
 | Ablation harness | Planned | none |
 
-Current test count: **14 passing**.
+Current test count: **17 passing**.
 
 ## 9. Repository layout
 
@@ -218,6 +221,7 @@ Present:
 magma/
 ├── magma/
 │   ├── __init__.py
+│   ├── config.py
 │   └── graph.py
 ├── tests/
 │   └── test_graph.py
@@ -239,8 +243,7 @@ magma/
 │   ├── extract.py      # structured event extraction
 │   ├── ingest.py       # fast path and consolidation
 │   ├── retrieve.py     # router, RRF, beam search
-│   ├── answer.py       # linearization and QA
-│   └── config.py       # configuration
+│   └── answer.py       # linearization and QA
 ├── data/               # conversations and evaluation sets
 ├── demo.py             # end-to-end demo
 └── eval_locomo.py      # LoCoMo harness
@@ -248,7 +251,7 @@ magma/
 
 ## 10. Quickstart
 
-The graph store is the only runnable component.
+The graph store and configuration loader are the only runnable components.
 
 ```bash
 git clone https://github.com/GitTanish/magma.git
@@ -267,24 +270,37 @@ python -m pytest -q
 Expected result:
 
 ```text
-14 passed
+17 passed
 ```
+
+Configuration is environment-driven; see `.env.example`.
 
 There is no demo yet. `demo.py` is planned. The test suite is the only executable verification.
 
 ## 11. Defaults
 
-These are intended defaults. No `config.py` exists yet.
+Defaults are defined in `magma/config.py` and can be overridden with `MAGMA_*` environment variables or the provider presets.
 
 | Component | Default | Status |
 |---|---|---|
-| LLM providers | Groq, NVIDIA NIM, or any OpenAI-compatible endpoint | Planned |
+| LLM providers | Groq `openai/gpt-oss-120b`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, or local `LiquidAI/LFM3-1.7B` | **Implemented** |
 | Embeddings | `all-MiniLM-L6-v2`, 384 dimensions, CPU-friendly | Planned |
 | Graph store | NetworkX `MultiDiGraph` | **Implemented** |
 | Vector index | NumPy cosine similarity | Planned |
 | RRF constant | `k = 60` | Planned |
 | Retrieval depth | up to 5 hops | Planned |
 | Traversal budget | up to 200 nodes | Planned |
+
+Provider selection:
+
+```bash
+MAGMA_LLM_PROVIDER=groq   # groq | nim | local (or lfm3)
+MAGMA_LLM_MODEL=openai/gpt-oss-120b
+MAGMA_LLM_BASE_URL=https://api.groq.com/openai/v1
+MAGMA_LLM_API_KEY=...
+```
+
+`MAGMA_LLM_PROVIDER=nim` falls back to `NVIDIA_API_KEY`; `MAGMA_LLM_PROVIDER=local` defaults to `http://localhost:8000/v1` and sets `max_tokens` to 2048 for LFM3 thinking traces. `EmbeddingConfig.nim()` selects the NIM embedding endpoint; the embedding backend itself is planned.
 
 ## 12. Design rules
 
@@ -306,6 +322,7 @@ Rule 5 is a non-goal, not an aspiration.
 6. Answer generation is not implemented.
 7. Nothing is persisted.
 8. There is no benchmark result to report.
+9. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
 
 ## 14. Evaluation plan
 
