@@ -4,7 +4,7 @@
 
 Independent implementation of *MAGMA: A Multi-Graph based Agentic Memory Architecture for AI Agents* (Jiang et al., ACL 2026).
 
-**Status:** graph store and provider configuration implemented. Retrieval pipeline planned.
+**Status:** graph store, embedding backends, and provider configuration implemented. Retrieval pipeline planned.
 
 [![Paper](https://img.shields.io/badge/arXiv-2601.03236-b31b1b)](https://arxiv.org/abs/2601.03236)
 [![Conference](https://img.shields.io/badge/ACL-2026-blue)](https://aclanthology.org/2026.acl-long.1709/)
@@ -196,7 +196,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | Entity-name deduplication | **Implemented** | `tests/test_graph.py` |
 | Weight validation | **Implemented** | `tests/test_graph.py` |
 | Provider configuration | **Implemented** | `magma/config.py` (inline self-check; dedicated tests planned) |
-| Embedding backends | Planned | none |
+| Embedding backends | **Implemented** | `magma/embed.py`, `tests/test_embed.py` |
 | Semantic edge construction | Planned | none |
 | Fast-path ingestion | Planned | none |
 | Vector and keyword indexes | Planned | none |
@@ -211,7 +211,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | LoCoMo evaluation | Planned | none |
 | Ablation harness | Planned | none |
 
-Current test count: **17 passing**.
+Current test count: **20 passing**.
 
 ## 9. Repository layout
 
@@ -222,6 +222,7 @@ magma/
 ├── magma/
 │   ├── __init__.py
 │   ├── config.py
+│   ├── embed.py
 │   └── graph.py
 ├── tests/
 │   └── test_graph.py
@@ -237,7 +238,6 @@ Planned:
 ```text
 magma/
 ├── magma/
-│   ├── embed.py        # embedding backends
 │   ├── semantic.py     # semantic edge construction
 │   ├── llm.py          # OpenAI-compatible providers
 │   ├── extract.py      # structured event extraction
@@ -251,7 +251,7 @@ magma/
 
 ## 10. Quickstart
 
-The graph store and configuration loader are the only runnable components.
+The graph store, configuration loader, and embedding backends are the only runnable components.
 
 ```bash
 git clone https://github.com/GitTanish/magma.git
@@ -270,7 +270,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-17 passed
+20 passed
 ```
 
 Configuration is environment-driven; see `.env.example`.
@@ -283,8 +283,8 @@ Defaults are defined in `magma/config.py` and can be overridden with `MAGMA_*` e
 
 | Component | Default | Status |
 |---|---|---|
-| LLM providers | Groq `openai/gpt-oss-120b`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, or local `LiquidAI/LFM3-1.7B` | **Implemented** |
-| Embeddings | `all-MiniLM-L6-v2`, 384 dimensions, CPU-friendly | Planned |
+| LLM providers | Groq `openai/gpt-oss-120b`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, local `LiquidAI/LFM3-1.7B`, or LM Studio `lfm3-1.7b` | **Implemented** |
+| Embeddings | `all-MiniLM-L6-v2`, 384 dimensions, CPU-friendly; hash and OpenAI-compatible backends | **Implemented** |
 | Graph store | NetworkX `MultiDiGraph` | **Implemented** |
 | Vector index | NumPy cosine similarity | Planned |
 | RRF constant | `k = 60` | Planned |
@@ -294,13 +294,13 @@ Defaults are defined in `magma/config.py` and can be overridden with `MAGMA_*` e
 Provider selection:
 
 ```bash
-MAGMA_LLM_PROVIDER=groq   # groq | nim | local (or lfm3)
+MAGMA_LLM_PROVIDER=groq   # groq | nim | local (or lfm3) | lmstudio
 MAGMA_LLM_MODEL=openai/gpt-oss-120b
 MAGMA_LLM_BASE_URL=https://api.groq.com/openai/v1
 MAGMA_LLM_API_KEY=...
 ```
 
-`MAGMA_LLM_PROVIDER=nim` falls back to `NVIDIA_API_KEY`; `MAGMA_LLM_PROVIDER=local` defaults to `http://localhost:8000/v1` and sets `max_tokens` to 2048 for LFM3 thinking traces. `EmbeddingConfig.nim()` selects the NIM embedding endpoint; the embedding backend itself is planned.
+`MAGMA_LLM_PROVIDER=groq` falls back to `GROQ_API_KEY`; `MAGMA_LLM_PROVIDER=nim` falls back to `NVIDIA_API_KEY`. `MAGMA_LLM_PROVIDER=local` defaults to `http://localhost:8000/v1`, while `MAGMA_LLM_PROVIDER=lmstudio` uses `http://localhost:1234/v1` with `lfm3-1.7b`. Both local presets set `max_tokens` to 2048 for LFM3 thinking traces. `EmbeddingConfig.nim()` selects the NIM embedding endpoint; the embedding backend itself is planned.
 
 ## 12. Design rules
 

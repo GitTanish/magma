@@ -12,6 +12,8 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from dotenv import load_dotenv
+
 from magma.graph import EdgeType
 
 
@@ -50,6 +52,7 @@ class EmbeddingConfig:
     normalize: bool = True
     base_url: str | None = None
     api_key: str | None = None
+    input_type: str | None = None  # NIM asymmetric models: "passage" or "query"
 
     def __post_init__(self) -> None:
         if not self.backend.strip():
@@ -65,6 +68,7 @@ class EmbeddingConfig:
         api_key: str | None = None,
         model_name: str = "nvidia/nemotron-3.5-embed-1b",
         dimension: int = 1024,
+        input_type: str = "passage",
     ) -> EmbeddingConfig:
         """Preset for NVIDIA NIM NeMo Retriever embedding endpoints."""
         return cls(
@@ -72,7 +76,8 @@ class EmbeddingConfig:
             model_name=model_name,
             dimension=dimension,
             base_url="https://integrate.api.nvidia.com/v1",
-            api_key=api_key,
+            api_key=api_key or os.getenv("NVIDIA_API_KEY"),
+            input_type=input_type,
         )
 
 
@@ -115,7 +120,7 @@ class LLMConfig:
         return cls(
             provider="groq",
             base_url="https://api.groq.com/openai/v1",
-            api_key=api_key,
+            api_key=api_key or os.getenv("GROQ_API_KEY"),
             model=chosen,
         )
 
@@ -129,7 +134,7 @@ class LLMConfig:
         return cls(
             provider="nim",
             base_url="https://integrate.api.nvidia.com/v1",
-            api_key=api_key,
+            api_key=api_key or os.getenv("NVIDIA_API_KEY"),
             model=model,
         )
 
@@ -147,6 +152,22 @@ class LLMConfig:
         """
         return cls(
             provider="local",
+            base_url=base_url,
+            api_key="not-needed",
+            model=model,
+            max_tokens=max_tokens,
+        )
+
+    @classmethod
+    def lmstudio(
+        cls,
+        base_url: str = "http://localhost:1234/v1",
+        model: str = "lfm3-1.7b",
+        max_tokens: int = 2048,
+    ) -> LLMConfig:
+        """Preset for LM Studio's local OpenAI-compatible server."""
+        return cls(
+            provider="lmstudio",
             base_url=base_url,
             api_key="not-needed",
             model=model,
@@ -254,7 +275,11 @@ class MagmaConfig:
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> MagmaConfig:
         """Build configuration from environment variables with provider presets."""
-        source = os.environ if env is None else env
+        if env is None:
+            load_dotenv()
+            source = os.environ
+        else:
+            source = env
         provider = source.get("MAGMA_LLM_PROVIDER", "groq").strip().lower()
 
         if provider == "nim":
@@ -262,6 +287,11 @@ class MagmaConfig:
             default_model = "nvidia/nemotron-3.5-lightning-30b-a3b"
             api_key = source.get("MAGMA_LLM_API_KEY") or source.get("NVIDIA_API_KEY")
             default_max_tokens = "1024"
+        elif provider == "lmstudio":
+            default_base = "http://localhost:1234/v1"
+            default_model = "lfm3-1.7b"
+            api_key = source.get("MAGMA_LLM_API_KEY") or "not-needed"
+            default_max_tokens = "2048"
         elif provider in ("local", "lfm3"):
             default_base = "http://localhost:8000/v1"
             default_model = "LiquidAI/LFM3-1.7B"
@@ -283,6 +313,7 @@ class MagmaConfig:
             dimension=int(source.get("MAGMA_EMBED_DIM", "384")),
             base_url=source.get("MAGMA_EMBED_BASE_URL"),
             api_key=source.get("MAGMA_EMBED_API_KEY") or source.get("NVIDIA_API_KEY"),
+            input_type=source.get("MAGMA_EMBED_INPUT_TYPE") or None,
         )
         llm = LLMConfig(
             provider=provider,
