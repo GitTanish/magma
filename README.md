@@ -225,6 +225,7 @@ magma/
 │   ├── embed.py
 │   └── graph.py
 ├── tests/
+│   ├── test_embed.py
 │   └── test_graph.py
 ├── .env.example
 ├── .gitignore
@@ -284,7 +285,7 @@ Defaults are defined in `magma/config.py` and can be overridden with `MAGMA_*` e
 | Component | Default | Status |
 |---|---|---|
 | LLM providers | Groq `openai/gpt-oss-120b`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, local `LiquidAI/LFM3-1.7B`, or LM Studio `lfm3-1.7b` | **Implemented** |
-| Embeddings | `all-MiniLM-L6-v2`, 384 dimensions, CPU-friendly; hash and OpenAI-compatible backends | **Implemented** |
+| Embeddings | `all-MiniLM-L6-v2`, 384 dimensions, CPU-friendly; sentence-transformers, hash, and OpenAI-compatible backends | **Implemented** |
 | Graph store | NetworkX `MultiDiGraph` | **Implemented** |
 | Vector index | NumPy cosine similarity | Planned |
 | RRF constant | `k = 60` | Planned |
@@ -300,7 +301,23 @@ MAGMA_LLM_BASE_URL=https://api.groq.com/openai/v1
 MAGMA_LLM_API_KEY=...
 ```
 
-`MAGMA_LLM_PROVIDER=groq` falls back to `GROQ_API_KEY`; `MAGMA_LLM_PROVIDER=nim` falls back to `NVIDIA_API_KEY`. `MAGMA_LLM_PROVIDER=local` defaults to `http://localhost:8000/v1`, while `MAGMA_LLM_PROVIDER=lmstudio` uses `http://localhost:1234/v1` with `lfm3-1.7b`. Both local presets set `max_tokens` to 2048 for LFM3 thinking traces. `EmbeddingConfig.nim()` selects the NIM embedding endpoint; the embedding backend itself is planned.
+`MAGMA_LLM_PROVIDER=groq` falls back to `GROQ_API_KEY`; `MAGMA_LLM_PROVIDER=nim` falls back to `NVIDIA_API_KEY`. `MAGMA_LLM_PROVIDER=local` defaults to `http://localhost:8000/v1`, while `MAGMA_LLM_PROVIDER=lmstudio` uses `http://localhost:1234/v1` with `lfm3-1.7b`. Both local presets set `max_tokens` to 2048 for LFM3 thinking traces.
+
+### Embedding backends
+
+`build_embedder()` selects a backend from `EmbeddingConfig`:
+
+```python
+from magma.config import EmbeddingConfig
+from magma.embed import build_embedder
+
+embedder = build_embedder(EmbeddingConfig(backend="hash", dimension=384))
+vector = embedder.embed("Heavy rain flooded the street")
+
+nim = build_embedder(EmbeddingConfig.nim(dimension=384, input_type="passage"))
+```
+
+`hash` is deterministic and dependency-free. `sentence-transformers` lazily loads `all-MiniLM-L6-v2` by default. `openai-compatible` works with NVIDIA NIM and local OpenAI-compatible servers; NIM asymmetric models require `input_type="passage"` for documents or `"query"` for search queries.
 
 ## 12. Design rules
 
@@ -323,6 +340,7 @@ Rule 5 is a non-goal, not an aspiration.
 7. Nothing is persisted.
 8. There is no benchmark result to report.
 9. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
+10. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
 
 ## 14. Evaluation plan
 
