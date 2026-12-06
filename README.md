@@ -4,7 +4,7 @@
 
 Independent implementation of *MAGMA: A Multi-Graph based Agentic Memory Architecture for AI Agents* (Jiang et al., ACL 2026).
 
-**Status:** graph store, embedding backends, and provider configuration implemented. Retrieval pipeline planned.
+**Status:** graph store, embedding backends, semantic edge construction, and provider configuration implemented. Retrieval pipeline planned.
 
 [![Paper](https://img.shields.io/badge/arXiv-2601.03236-b31b1b)](https://arxiv.org/abs/2601.03236)
 [![Conference](https://img.shields.io/badge/ACL-2026-blue)](https://aclanthology.org/2026.acl-long.1709/)
@@ -197,7 +197,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | Weight validation | **Implemented** | `tests/test_graph.py` |
 | Provider configuration | **Implemented** | `magma/config.py` (inline self-check; dedicated tests planned) |
 | Embedding backends | **Implemented** | `magma/embed.py`, `tests/test_embed.py` |
-| Semantic edge construction | Planned | none |
+| Semantic edge construction | **Implemented** | `magma/semantic.py`, `tests/test_semantic.py` |
 | Fast-path ingestion | Planned | none |
 | Vector and keyword indexes | Planned | none |
 | LLM consolidation | Planned | none |
@@ -211,7 +211,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | LoCoMo evaluation | Planned | none |
 | Ablation harness | Planned | none |
 
-Current test count: **20 passing**.
+Current test count: **28 passing**.
 
 ## 9. Repository layout
 
@@ -223,10 +223,12 @@ magma/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── embed.py
-│   └── graph.py
+│   ├── graph.py
+│   └── semantic.py
 ├── tests/
 │   ├── test_embed.py
-│   └── test_graph.py
+│   ├── test_graph.py
+│   └── test_semantic.py
 ├── .env.example
 ├── .gitignore
 ├── LICENSE
@@ -239,7 +241,6 @@ Planned:
 ```text
 magma/
 ├── magma/
-│   ├── semantic.py     # semantic edge construction
 │   ├── llm.py          # OpenAI-compatible providers
 │   ├── extract.py      # structured event extraction
 │   ├── ingest.py       # fast path and consolidation
@@ -252,7 +253,7 @@ magma/
 
 ## 10. Quickstart
 
-The graph store, configuration loader, and embedding backends are the only runnable components.
+The graph store, configuration loader, embedding backends, and semantic edge builder are the only runnable components.
 
 ```bash
 git clone https://github.com/GitTanish/magma.git
@@ -271,7 +272,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-20 passed
+28 passed
 ```
 
 Configuration is environment-driven; see `.env.example`.
@@ -319,6 +320,10 @@ nim = build_embedder(EmbeddingConfig.nim(dimension=384, input_type="passage"))
 
 `hash` is deterministic and dependency-free. `sentence-transformers` lazily loads `all-MiniLM-L6-v2` by default. `openai-compatible` works with NVIDIA NIM and local OpenAI-compatible servers; NIM asymmetric models require `input_type="passage"` for documents or `"query"` for search queries.
 
+### Semantic edges
+
+`build_semantic_edges(graph, embedder, threshold=0.65, top_k=10)` embeds missing events, normalizes vectors, and writes bidirectional semantic edges for the strongest neighbours. Rebuilding is idempotent.
+
 ## 12. Design rules
 
 1. **Stable graph, adaptive retrieval.** Causal and entity structure is inferred during consolidation. It is stored independently of any query.
@@ -333,14 +338,13 @@ Rule 5 is a non-goal, not an aspiration.
 
 1. Entity aliases are unresolved.
 2. The graph has no deletion API.
-3. Semantic edge construction is not implemented.
-4. Consolidation is not implemented.
-5. Retrieval is not implemented.
-6. Answer generation is not implemented.
-7. Nothing is persisted.
-8. There is no benchmark result to report.
-9. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
-10. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
+3. Consolidation is not implemented.
+4. Retrieval is not implemented.
+5. Answer generation is not implemented.
+6. Nothing is persisted.
+7. There is no benchmark result to report.
+8. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
+9. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
 
 ## 14. Evaluation plan
 
