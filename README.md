@@ -4,7 +4,7 @@
 
 Independent implementation of *MAGMA: A Multi-Graph based Agentic Memory Architecture for AI Agents* (Jiang et al., ACL 2026).
 
-**Status:** graph store, embedding backends, semantic edge construction, and provider configuration implemented. Retrieval pipeline planned.
+**Status:** graph store, embedding backends, semantic edge construction, LLM client, and provider configuration implemented. Retrieval pipeline planned.
 
 [![Paper](https://img.shields.io/badge/arXiv-2601.03236-b31b1b)](https://arxiv.org/abs/2601.03236)
 [![Conference](https://img.shields.io/badge/ACL-2026-blue)](https://aclanthology.org/2026.acl-long.1709/)
@@ -197,6 +197,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | Weight validation | **Implemented** | `tests/test_graph.py` |
 | Provider configuration | **Implemented** | `magma/config.py` (inline self-check; dedicated tests planned) |
 | Embedding backends | **Implemented** | `magma/embed.py`, `tests/test_embed.py` |
+| LLM client | **Implemented** | `magma/llm.py`, `tests/test_llm.py` |
 | Semantic edge construction | **Implemented** | `magma/semantic.py`, `tests/test_semantic.py` |
 | Fast-path ingestion | Planned | none |
 | Vector and keyword indexes | Planned | none |
@@ -211,7 +212,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | LoCoMo evaluation | Planned | none |
 | Ablation harness | Planned | none |
 
-Current test count: **28 passing**.
+Current test count: **32 passing**.
 
 ## 9. Repository layout
 
@@ -224,10 +225,12 @@ magma/
 │   ├── config.py
 │   ├── embed.py
 │   ├── graph.py
+│   ├── llm.py
 │   └── semantic.py
 ├── tests/
 │   ├── test_embed.py
 │   ├── test_graph.py
+│   ├── test_llm.py
 │   └── test_semantic.py
 ├── .env.example
 ├── .gitignore
@@ -241,7 +244,6 @@ Planned:
 ```text
 magma/
 ├── magma/
-│   ├── llm.py          # OpenAI-compatible providers
 │   ├── extract.py      # structured event extraction
 │   ├── ingest.py       # fast path and consolidation
 │   ├── retrieve.py     # router, RRF, beam search
@@ -253,7 +255,7 @@ magma/
 
 ## 10. Quickstart
 
-The graph store, configuration loader, embedding backends, and semantic edge builder are the only runnable components.
+The graph store, configuration loader, embedding backends, semantic edge builder, and LLM client are the only runnable components.
 
 ```bash
 git clone https://github.com/GitTanish/magma.git
@@ -272,7 +274,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-28 passed
+32 passed
 ```
 
 Configuration is environment-driven; see `.env.example`.
@@ -324,6 +326,10 @@ nim = build_embedder(EmbeddingConfig.nim(dimension=384, input_type="passage"))
 
 `build_semantic_edges(graph, embedder, threshold=0.65, top_k=10)` embeds missing events, normalizes vectors, and writes bidirectional semantic edges for the strongest neighbours. Rebuilding is idempotent.
 
+### LLM client
+
+`LLMClient(config)` wraps the OpenAI SDK for Groq, NIM, and local servers. `complete(messages)` returns assistant text; `chat(prompt, system=...)` is a one-turn convenience. Empty completions raise `ValueError` — reasoning models that exhaust `max_tokens` on thinking produce no text.
+
 ## 12. Design rules
 
 1. **Stable graph, adaptive retrieval.** Causal and entity structure is inferred during consolidation. It is stored independently of any query.
@@ -345,6 +351,7 @@ Rule 5 is a non-goal, not an aspiration.
 7. There is no benchmark result to report.
 8. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
 9. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
+10. LLM unit tests use a stub client. Live provider behaviour (including reasoning-token budgets) is checked manually, not in CI.
 
 ## 14. Evaluation plan
 
