@@ -1,0 +1,56 @@
+{
+  "name": "tiny",
+  "description": "Synthetic 4-session conversation with 12 QA cases spanning all five LoCoMo categories. Smoke suite: proves the eval harness end-to-end before LoCoMo. Adversarial cases have empty gold answers and must be abstained on.",
+  "sessions": [
+    {
+      "id": "s1",
+      "timestamp": 1672876800,
+      "utterances": [
+        {"ref": "s1u1", "speaker": "Melanie", "text": "I moved to Kyoto in April 2022."},
+        {"ref": "s1u2", "speaker": "Jordan", "text": "My flight to Osaka got cancelled because of the storm, so I missed my brother's wedding last spring."},
+        {"ref": "s1u3", "speaker": "Melanie", "text": "I play violin in a community orchestra, and I also taught myself guitar during lockdown."}
+      ]
+    },
+    {
+      "id": "s2",
+      "timestamp": 1678752000,
+      "utterances": [
+        {"ref": "s2u1", "speaker": "Melanie", "text": "My sister Aya visited me in Kyoto in May 2023 and we hiked Mount Hiei together."},
+        {"ref": "s2u2", "speaker": "Jordan", "text": "After the storm cancelled my flight, I drove nine hours to reach the wedding town, but I arrived after the ceremony ended."},
+        {"ref": "s2u3", "speaker": "Melanie", "text": "Our orchestra plays at the Kyoto Concert Hall every autumn."}
+      ]
+    },
+    {
+      "id": "s3",
+      "timestamp": 1685664000,
+      "utterances": [
+        {"ref": "s3u1", "speaker": "Jordan", "text": "I adopted a rescue dog named Miso in June 2023, right after the wedding weekend."},
+        {"ref": "s3u2", "speaker": "Melanie", "text": "Aya is learning piano now; she practices every evening at home."},
+        {"ref": "s3u3", "speaker": "Jordan", "text": "Miso is a Shiba Inu, so she is stubborn but very loyal."}
+      ]
+    },
+    {
+      "id": "s4",
+      "timestamp": 1695254400,
+      "utterances": [
+        {"ref": "s4u1", "speaker": "Melanie", "text": "I will perform violin at the Kyoto Concert Hall this November."},
+        {"ref": "s4u2", "speaker": "Jordan", "text": "I started a new job as a school teacher in September 2023."},
+        {"ref": "s4u3", "speaker": "Melanie", "text": "Next spring I plan to cycle the Shimanami Kaido with Aya."}
+      ]
+    }
+  ],
+  "qa": [
+    {"id": "q01", "question": "What instrument does Melanie play in a community orchestra?", "answer": "violin", "category": "single-hop", "evidence": ["s1u3"]},
+    {"id": "q02", "question": "What did Jordan adopt in June 2023?", "answer": "a rescue dog named Miso", "category": "single-hop", "evidence": ["s3u1"]},
+    {"id": "q03", "question": "Where does Melanie's orchestra play every autumn?", "answer": "Kyoto Concert Hall", "category": "single-hop", "evidence": ["s2u3"]},
+    {"id": "q04", "question": "Which instruments does Melanie play?", "answer": "violin, guitar", "category": "multi-hop", "evidence": ["s1u3", "s4u1"]},
+    {"id": "q05", "question": "Why did Jordan arrive after the wedding ceremony ended?", "answer": "his flight was cancelled because of the storm", "category": "multi-hop", "evidence": ["s1u2", "s2u2"]},
+    {"id": "q06", "question": "When did Melanie move to Kyoto?", "answer": "April 2022", "category": "temporal", "evidence": ["s1u1"]},
+    {"id": "q07", "question": "When did Aya visit Melanie in Kyoto?", "answer": "May 2023", "category": "temporal", "evidence": ["s2u1"]},
+    {"id": "q08", "question": "When did Jordan adopt Miso?", "answer": "June 2023", "category": "temporal", "evidence": ["s3u1"]},
+    {"id": "q09", "question": "What breed is Jordan's dog Miso?", "answer": "Shiba Inu; a Japanese breed known for independence", "category": "open-domain", "evidence": ["s3u3"]},
+    {"id": "q10", "question": "What is the name of Melanie's brother's dog?", "answer": "", "category": "adversarial", "evidence": []},
+    {"id": "q11", "question": "When did Jordan's sister visit Kyoto?", "answer": "", "category": "adversarial", "evidence": []},
+    {"id": "q12", "question": "How many children does Melanie have?", "answer": "", "category": "adversarial", "evidence": []}
+  ]
+}

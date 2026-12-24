@@ -4,7 +4,7 @@
 
 Independent implementation of *MAGMA: A Multi-Graph based Agentic Memory Architecture for AI Agents* (Jiang et al., ACL 2026).
 
-**Status:** graph store, embedding backends, semantic edge construction, LLM client, and provider configuration implemented. Retrieval pipeline planned.
+**Status:** graph store, embedding backends, semantic edge construction, event extraction, ingestion, LLM consolidation, provider configuration, and evaluation graders implemented. Retrieval pipeline planned.
 
 [![Paper](https://img.shields.io/badge/arXiv-2601.03236-b31b1b)](https://arxiv.org/abs/2601.03236)
 [![Conference](https://img.shields.io/badge/ACL-2026-blue)](https://aclanthology.org/2026.acl-long.1709/)
@@ -142,12 +142,12 @@ Latency-sensitive. Must not block on an LLM.
 
 | Step | Action | Status |
 |---|---|---|
-| 1 | Receive an event | Planned |
-| 2 | Segment the event | Planned |
-| 3 | Embed the event | Planned |
+| 1 | Receive an event | **Implemented** (`ingest_session`, `magma/ingest.py`) |
+| 2 | Segment the event | Planned (LLM extraction splits facts; heuristic mode keeps the whole utterance) |
+| 3 | Embed the event | **Implemented** |
 | 4 | Append the event node | **Implemented** |
 | 5 | Add the temporal edge from the previous event | **Implemented** |
-| 6 | Update vector and keyword indexes | Planned |
+| 6 | Update vector and keyword indexes | Planned (semantic edge building is implemented; no vector/keyword index yet) |
 
 ### Slow path
 
@@ -155,11 +155,11 @@ Consolidation. Runs after ingestion.
 
 | Step | Action | Status |
 |---|---|---|
-| 1 | Inspect the event's 2-hop neighborhood | Planned |
-| 2 | Infer causal candidates with an LLM | Planned |
-| 3 | Infer entity mentions with an LLM | Planned |
-| 4 | Validate candidates | Planned |
-| 5 | Write causal and entity edges with provenance | Planned |
+| 1 | Inspect the event's 2-hop neighborhood | Planned (consolidation currently lists all events in one call) |
+| 2 | Infer causal candidates with an LLM | **Implemented** |
+| 3 | Infer entity mentions | **Implemented** (LLM extraction; heuristic proper-noun fallback) |
+| 4 | Validate candidates | **Implemented** (ids exist, distinct events, confidence threshold) |
+| 5 | Write causal and entity edges with provenance | **Implemented** |
 
 A query issued after ingestion may see a partially consolidated graph. `consolidate_now()` is planned for tests and demos.
 
@@ -199,9 +199,11 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | Embedding backends | **Implemented** | `magma/embed.py`, `tests/test_embed.py` |
 | LLM client | **Implemented** | `magma/llm.py`, `tests/test_llm.py` |
 | Semantic edge construction | **Implemented** | `magma/semantic.py`, `tests/test_semantic.py` |
-| Fast-path ingestion | Planned | none |
+| Event extraction | **Implemented** | `magma/extract.py`, `tests/test_extract.py` |
+| Fast-path ingestion | **Implemented** | `magma/ingest.py`, `tests/test_ingest.py` |
+| LLM consolidation (causal links) | **Implemented** | `magma/ingest.py`, `tests/test_ingest.py` |
+| Evaluation graders + harness | **Implemented** | `magma/eval.py`, `tests/test_eval.py`, `data/tiny.json` |
 | Vector and keyword indexes | Planned | none |
-| LLM consolidation | Planned | none |
 | Intent router | Planned | none |
 | Temporal normalization | Planned | none |
 | RRF anchor fusion | Planned | none |
@@ -212,7 +214,7 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | LoCoMo evaluation | Planned | none |
 | Ablation harness | Planned | none |
 
-Current test count: **32 passing**.
+Current test count: **58 passing**.
 
 ## 9. Repository layout
 
@@ -224,12 +226,20 @@ magma/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── embed.py
+│   ├── eval.py
+│   ├── extract.py
 │   ├── graph.py
+│   ├── ingest.py
 │   ├── llm.py
 │   └── semantic.py
+├── data/
+│   └── tiny.json
 ├── tests/
 │   ├── test_embed.py
+│   ├── test_eval.py
+│   ├── test_extract.py
 │   ├── test_graph.py
+│   ├── test_ingest.py
 │   ├── test_llm.py
 │   └── test_semantic.py
 ├── .env.example
@@ -244,18 +254,16 @@ Planned:
 ```text
 magma/
 ├── magma/
-│   ├── extract.py      # structured event extraction
-│   ├── ingest.py       # fast path and consolidation
 │   ├── retrieve.py     # router, RRF, beam search
 │   └── answer.py       # linearization and QA
-├── data/               # conversations and evaluation sets
+├── data/               # LoCoMo and LongMemEval sets (gitignored)
 ├── demo.py             # end-to-end demo
 └── eval_locomo.py      # LoCoMo harness
 ```
 
 ## 10. Quickstart
 
-The graph store, configuration loader, embedding backends, semantic edge builder, and LLM client are the only runnable components.
+The graph store, configuration loader, embedding backends, semantic edge builder, extraction/ingestion/consolidation, LLM client, and evaluation graders are the only runnable components.
 
 ```bash
 git clone https://github.com/GitTanish/magma.git
@@ -274,7 +282,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-32 passed
+58 passed
 ```
 
 Configuration is environment-driven; see `.env.example`.
@@ -344,14 +352,17 @@ Rule 5 is a non-goal, not an aspiration.
 
 1. Entity aliases are unresolved.
 2. The graph has no deletion API.
-3. Consolidation is not implemented.
-4. Retrieval is not implemented.
-5. Answer generation is not implemented.
-6. Nothing is persisted.
-7. There is no benchmark result to report.
-8. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
-9. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
-10. LLM unit tests use a stub client. Live provider behaviour (including reasoning-token budgets) is checked manually, not in CI.
+3. Consolidation is one batched LLM call over all events, not per-event async jobs and not 2-hop-scoped.
+4. Heuristic extraction is weak: month names become entities. LLM extraction is the intended path.
+5. Retrieval is not implemented.
+6. Answer generation is not implemented.
+7. Nothing is persisted.
+8. There is no benchmark result to report.
+9. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
+10. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
+11. LLM unit tests use a stub client. Live provider behaviour (including reasoning-token budgets) is checked manually, not in CI.
+12. Eval F1 has no Porter stemming, so scores are not comparable to official LoCoMo F1.
+13. The LLM judge is uncalibrated. No human agreement check has been run yet.
 
 ## 14. Evaluation plan
 
@@ -370,6 +381,18 @@ Planned metrics:
 - Retrieved-node count.
 
 No evaluation has been run. No number in this README is a result.
+
+### Protocol
+
+Graders are **Implemented** in `magma/eval.py`; the retrieval they will grade is not.
+
+1. **Deterministic first.** Normalized token F1 (LoCoMo category rules), BLEU-1, and evidence recall run on every trial. The LLM judge is an additional grader, never the only one. The paper's judge ranking and its F1 ranking disagree (MAGMA beats Nemori on judge score, loses on F1) — both are reported, per category and overall.
+2. **Adversarial questions are never dropped.** Every category is scored and reported. Adversarial gold answers are empty; correct behaviour is abstention ("not mentioned").
+3. **Judge discipline.** Reference-guided CORRECT/PARTIAL/WRONG/UNKNOWN grading at temperature 0. Judge model and prompt version are recorded with every run. Verbosity is explicitly ignored. UNKNOWN scores 0 but is recorded distinctly.
+4. **Multiple trials.** Runs support `trials > 1`, reporting mean scores (pass@1) and `pass^k` — the fraction of cases passing on *every* trial — because a memory system must be reliable, not occasionally right.
+5. **Transcripts logged.** Every trial records prediction, gold, retrieved evidence, and all grader scores. Failures are read before graders are trusted.
+6. **Calibration before optimization.** A human spot-check of judge labels on a sample precedes any judge-based tuning. Uncalibrated judge numbers are treated as untrusted.
+7. **Suites.** `data/tiny.json` (12 synthetic cases, all five categories) is the capability smoke suite. LoCoMo (1,986 questions) is the benchmark suite. Neither has been run end-to-end yet.
 
 ## 15. Citation
 
