@@ -44,11 +44,13 @@ def ingest_text(
     events = extract_events(text, llm=llm, speaker=speaker)
     nodes: list[MemoryNode] = []
     for index, event in enumerate(events):
-        attributes: dict[str, Any] = {"source_text": text}
+        attributes: dict[str, Any] = {"source_text": text, "ref_index": index}
         if speaker:
             attributes["speaker"] = speaker
         if ref:
-            attributes["ref"] = f"{ref}#{index}" if len(events) > 1 else ref
+            # Base ref stays stable across extraction splits so eval evidence
+            # refs ("s1u3") match retrieved events ("s1u3" + ref_index 0..n).
+            attributes["ref"] = ref
         node = graph.append_event(
             event.content,
             timestamp=float(timestamp) + index * _EPSILON,

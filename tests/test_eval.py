@@ -133,6 +133,19 @@ def test_run_eval_with_judge_uses_judge_for_pass():
     assert report["pass_hat_k"] == 1.0
 
 
+def test_run_eval_adversarial_judge_uses_deterministic_abstention():
+    # Gold is empty by design; the judge must not grade against "".
+    cases = [EvalCase("Q?", "", "adversarial")]
+    judge = LLMJudge(StubLLM(["WRONG"]))
+
+    report = run_eval(
+        cases, lambda c: ("Not mentioned in the conversation.", []), judge=judge
+    )
+
+    assert report["trials"][0]["judge"] == 1.0
+    assert judge._llm.prompts == []  # judge LLM never consulted
+
+
 def test_tiny_suite_is_balanced_and_evidence_refs_resolve():
     import json
     from pathlib import Path

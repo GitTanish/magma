@@ -60,12 +60,17 @@ def test_ingest_llm_multi_event_utterance_keeps_order():
     )
 
     nodes = ingest_text(
-        graph, make_embedder(), "Flight cancelled, missed wedding.", timestamp=50, llm=llm
+        graph, make_embedder(), "Flight cancelled, missed wedding.", timestamp=50, llm=llm, ref="s1u2"
     )
 
     assert len(nodes) == 2
     assert nodes[0].timestamp < nodes[1].timestamp
     assert graph.has_edge(nodes[0].id, nodes[1].id, EdgeType.TEMPORAL)
+    # base ref stays stable across extraction splits (eval evidence matching)
+    assert nodes[0].attributes["ref"] == "s1u2"
+    assert nodes[1].attributes["ref"] == "s1u2"
+    assert nodes[0].attributes["ref_index"] == 0
+    assert nodes[1].attributes["ref_index"] == 1
 
 
 def test_ingest_rejects_out_of_order_timestamp():

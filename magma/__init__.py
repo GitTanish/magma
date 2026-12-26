@@ -12,6 +12,8 @@ from .graph import (
 )
 from .extract import ExtractedEvent, extract_events
 from .ingest import consolidate, ingest_session, ingest_text
+from .retrieve import beam_search, find_anchors, parse_time_range, route_intent
+from .answer import AnswerResult, answer_question, ask, linearize
 from .eval import EvalCase, JudgeResult, LLMJudge, run_eval, score_answer, summarize
 
 __all__ = [
@@ -28,6 +30,14 @@ __all__ = [
     "consolidate",
     "ingest_session",
     "ingest_text",
+    "beam_search",
+    "find_anchors",
+    "parse_time_range",
+    "route_intent",
+    "AnswerResult",
+    "answer_question",
+    "ask",
+    "linearize",
     "EvalCase",
     "JudgeResult",
     "LLMJudge",

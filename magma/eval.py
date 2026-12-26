@@ -175,7 +175,12 @@ def run_eval(
             f1 = score_answer(prediction, case.answer, category)
             judge_score: float | None = None
             if judge is not None:
-                judge_score = judge.grade(case.question, case.answer, prediction).score
+                if category == "adversarial":
+                    # Gold answer is empty by design; abstention correctness is
+                    # deterministic. A judge grading against "" is meaningless.
+                    judge_score = f1
+                else:
+                    judge_score = judge.grade(case.question, case.answer, prediction).score
             passed = (judge_score if judge_score is not None else f1) >= _PASS_THRESHOLD
             passed_by_case.setdefault(index, []).append(passed)
             records.append(

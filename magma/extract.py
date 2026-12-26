@@ -21,7 +21,10 @@ _SYSTEM = (
     "Reply with JSON only: {\"events\": [{\"content\": \"...\", \"entities\": [\"...\"]}]}. "
     "Split the utterance into one event per distinct fact. "
     "Content must be a short factual statement in third person. "
-    "Entities are people, places, and objects explicitly mentioned."
+    "Replace first- and second-person pronouns (I, me, my, you, your) with the "
+    "speaker's name or the other participant's name — never leave 'me' or 'my' "
+    "unresolved, and never drop who did what. "
+    "Entities are people, places, and objects explicitly mentioned, plus the speaker."
 )
 
 _PROPER_RE = re.compile(r"(?<=[a-z]\s)([A-Z][a-z]+(?:\s[A-Z][a-z]+)*)")

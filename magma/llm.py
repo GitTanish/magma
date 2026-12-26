@@ -49,21 +49,28 @@ class LLMClient:
             raise ValueError("messages must be a non-empty sequence of chat messages")
         normalized = [_normalize_message(message) for message in messages]
 
-        response = self._client.chat.completions.create(
-            model=self._config.model,
-            messages=normalized,
-            temperature=self._config.temperature if temperature is None else temperature,
-            max_tokens=self._config.max_tokens if max_tokens is None else max_tokens,
+        token_budget = (
+            self._config.max_tokens if max_tokens is None else max_tokens
         )
-        if not response.choices:
-            raise ValueError("LLM returned no choices")
-        content = response.choices[0].message.content
-        if content is None or not content.strip():
-            raise ValueError(
-                "LLM returned empty content; "
-                "reasoning models may need a larger max_tokens budget"
+        for attempt in range(2):
+            response = self._client.chat.completions.create(
+                model=self._config.model,
+                messages=normalized,
+                temperature=self._config.temperature if temperature is None else temperature,
+                max_tokens=token_budget,
             )
-        return content.strip()
+            if not response.choices:
+                raise ValueError("LLM returned no choices")
+            content = response.choices[0].message.content
+            if content is not None and content.strip():
+                return content.strip()
+            # Reasoning models can exhaust the budget on thinking with no
+            # visible text; retry once with a larger budget before failing.
+            token_budget *= 4
+        raise ValueError(
+            "LLM returned empty content; "
+            "reasoning models may need a larger max_tokens budget"
+        )
 
     def chat(
         self,

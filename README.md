@@ -4,7 +4,7 @@
 
 Independent implementation of *MAGMA: A Multi-Graph based Agentic Memory Architecture for AI Agents* (Jiang et al., ACL 2026).
 
-**Status:** graph store, embedding backends, semantic edge construction, event extraction, ingestion, LLM consolidation, provider configuration, and evaluation graders implemented. Retrieval pipeline planned.
+**Status:** graph store, extraction, ingestion, consolidation, embeddings, semantic edges, intent-routed beam retrieval, QA, provider configuration, and evaluation graders implemented. LoCoMo-scale evaluation planned.
 
 [![Paper](https://img.shields.io/badge/arXiv-2601.03236-b31b1b)](https://arxiv.org/abs/2601.03236)
 [![Conference](https://img.shields.io/badge/ACL-2026-blue)](https://aclanthology.org/2026.acl-long.1709/)
@@ -165,17 +165,17 @@ A query issued after ingestion may see a partially consolidated graph. `consolid
 
 ## 7. Read path
 
-All steps are **Planned**.
+All steps are **Implemented** (`magma/retrieve.py`, `magma/answer.py`) except step 3: relative expressions ("last spring") are not resolved — only explicit month+year mentions produce a time range.
 
-1. Receive the query.
-2. Classify intent as `WHY`, `WHEN`, or `ENTITY`.
-3. Parse relative time expressions into absolute intervals.
-4. Retrieve anchors with vector search, keyword search, and time filters.
-5. Fuse ranked lists with Reciprocal Rank Fusion, `k = 60`.
-6. Expand a beam over the four relations.
-7. Score transitions with the intent-conditioned structural prior.
-8. Linearize retrieved nodes as `<t:timestamp> content <ref:id>`.
-9. Answer using only the linearized context.
+1. Receive the query. **Implemented**
+2. Classify intent as `WHY`, `WHEN`, or `ENTITY` (LLM router with heuristic fallback; neutral `SEMANTIC` default). **Implemented**
+3. Parse relative time expressions into absolute intervals. Partial: explicit month+year only.
+4. Retrieve anchors with vector search, keyword search, and time filters. **Implemented**
+5. Fuse ranked lists with Reciprocal Rank Fusion, `k = 60`. **Implemented**
+6. Expand a beam over the four relations. **Implemented**
+7. Score transitions with the intent-conditioned structural prior. **Implemented**
+8. Linearize retrieved nodes as `<t:timestamp> content <ref:id>`. **Implemented**
+9. Answer using only the linearized context. **Implemented**
 
 The traversal score follows the paper:
 
@@ -203,18 +203,17 @@ Table 6 weights are not used raw. Raw weights between `2.5` and `6.0` inside `ex
 | Fast-path ingestion | **Implemented** | `magma/ingest.py`, `tests/test_ingest.py` |
 | LLM consolidation (causal links) | **Implemented** | `magma/ingest.py`, `tests/test_ingest.py` |
 | Evaluation graders + harness | **Implemented** | `magma/eval.py`, `tests/test_eval.py`, `data/tiny.json` |
-| Vector and keyword indexes | Planned | none |
-| Intent router | Planned | none |
-| Temporal normalization | Planned | none |
-| RRF anchor fusion | Planned | none |
-| Beam-search traversal | Planned | none |
-| Context linearization | Planned | none |
-| End-to-end QA | Planned | none |
-| Synthetic demo | Planned | none |
+| Intent router + RRF anchors + beam search | **Implemented** | `magma/retrieve.py`, `tests/test_retrieve.py` |
+| Context linearization + QA | **Implemented** | `magma/answer.py`, `tests/test_answer.py` |
+| Tiny-suite end-to-end eval | **Implemented** | `eval_tiny.py` |
+| Vector and keyword indexes | Planned | none (anchors computed by scan; no persistent index) |
+| Temporal normalization (relative dates) | Partial | explicit month+year only |
+| End-to-end QA at benchmark scale | Planned | none |
+| Synthetic demo | Planned | none (`eval_tiny.py` prints per-case transcripts) |
 | LoCoMo evaluation | Planned | none |
 | Ablation harness | Planned | none |
 
-Current test count: **58 passing**.
+Current test count: **74 passing**.
 
 ## 9. Repository layout
 
@@ -224,6 +223,7 @@ Present:
 magma/
 ├── magma/
 │   ├── __init__.py
+│   ├── answer.py
 │   ├── config.py
 │   ├── embed.py
 │   ├── eval.py
@@ -231,16 +231,20 @@ magma/
 │   ├── graph.py
 │   ├── ingest.py
 │   ├── llm.py
+│   ├── retrieve.py
 │   └── semantic.py
 ├── data/
 │   └── tiny.json
+├── eval_tiny.py
 ├── tests/
+│   ├── test_answer.py
 │   ├── test_embed.py
 │   ├── test_eval.py
 │   ├── test_extract.py
 │   ├── test_graph.py
 │   ├── test_ingest.py
 │   ├── test_llm.py
+│   ├── test_retrieve.py
 │   └── test_semantic.py
 ├── .env.example
 ├── .gitignore
@@ -253,9 +257,6 @@ Planned:
 
 ```text
 magma/
-├── magma/
-│   ├── retrieve.py     # router, RRF, beam search
-│   └── answer.py       # linearization and QA
 ├── data/               # LoCoMo and LongMemEval sets (gitignored)
 ├── demo.py             # end-to-end demo
 └── eval_locomo.py      # LoCoMo harness
@@ -263,7 +264,7 @@ magma/
 
 ## 10. Quickstart
 
-The graph store, configuration loader, embedding backends, semantic edge builder, extraction/ingestion/consolidation, LLM client, and evaluation graders are the only runnable components.
+The graph store, configuration loader, embedding backends, semantic edge builder, extraction/ingestion/consolidation, LLM client, retrieval, QA, and evaluation graders are the only runnable components.
 
 ```bash
 git clone https://github.com/GitTanish/magma.git
@@ -282,7 +283,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-58 passed
+74 passed
 ```
 
 Configuration is environment-driven; see `.env.example`.
@@ -354,15 +355,14 @@ Rule 5 is a non-goal, not an aspiration.
 2. The graph has no deletion API.
 3. Consolidation is one batched LLM call over all events, not per-event async jobs and not 2-hop-scoped.
 4. Heuristic extraction is weak: month names become entities. LLM extraction is the intended path.
-5. Retrieval is not implemented.
-6. Answer generation is not implemented.
-7. Nothing is persisted.
-8. There is no benchmark result to report.
-9. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
-10. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
-11. LLM unit tests use a stub client. Live provider behaviour (including reasoning-token budgets) is checked manually, not in CI.
-12. Eval F1 has no Porter stemming, so scores are not comparable to official LoCoMo F1.
-13. The LLM judge is uncalibrated. No human agreement check has been run yet.
+5. Nothing is persisted.
+6. There is no benchmark result to report. The tiny suite (12 synthetic cases) saturates: one live run scored 1.0 on every category, which proves wiring, not quality.
+7. Provider configuration has no dedicated test module yet; it is exercised by an inline self-check.
+8. Unit tests cover the hash embedding backend. The optional `sentence-transformers` and OpenAI-compatible backends are not part of the default test run.
+9. LLM unit tests use a stub client. Live provider behaviour (including reasoning-token budgets) is checked manually, not in CI.
+10. Eval F1 has no Porter stemming, so scores are not comparable to official LoCoMo F1.
+11. The LLM judge is uncalibrated. No human agreement check has been run yet.
+12. Relative-date normalization ("last spring", "after the wedding") is not implemented; only explicit month+year is parsed.
 
 ## 14. Evaluation plan
 
@@ -380,11 +380,11 @@ Planned metrics:
 - Tokens per query.
 - Retrieved-node count.
 
-No evaluation has been run. No number in this README is a result.
+The tiny suite has been run end-to-end once with a live LLM (Groq `openai/gpt-oss-120b` answering and judging): every category scored 1.0 F1 / 1.0 judge / 1.0 evidence recall. n=12 synthetic cases covering 12 utterances — the suite saturates and discriminates nothing. Treat it as a wiring proof, not a result. No benchmark evaluation (LoCoMo/LongMemEval) has been run.
 
 ### Protocol
 
-Graders are **Implemented** in `magma/eval.py`; the retrieval they will grade is not.
+Graders, retrieval, and QA are **Implemented** (`magma/eval.py`, `magma/retrieve.py`, `magma/answer.py`).
 
 1. **Deterministic first.** Normalized token F1 (LoCoMo category rules), BLEU-1, and evidence recall run on every trial. The LLM judge is an additional grader, never the only one. The paper's judge ranking and its F1 ranking disagree (MAGMA beats Nemori on judge score, loses on F1) — both are reported, per category and overall.
 2. **Adversarial questions are never dropped.** Every category is scored and reported. Adversarial gold answers are empty; correct behaviour is abstention ("not mentioned").
@@ -392,7 +392,7 @@ Graders are **Implemented** in `magma/eval.py`; the retrieval they will grade is
 4. **Multiple trials.** Runs support `trials > 1`, reporting mean scores (pass@1) and `pass^k` — the fraction of cases passing on *every* trial — because a memory system must be reliable, not occasionally right.
 5. **Transcripts logged.** Every trial records prediction, gold, retrieved evidence, and all grader scores. Failures are read before graders are trusted.
 6. **Calibration before optimization.** A human spot-check of judge labels on a sample precedes any judge-based tuning. Uncalibrated judge numbers are treated as untrusted.
-7. **Suites.** `data/tiny.json` (12 synthetic cases, all five categories) is the capability smoke suite. LoCoMo (1,986 questions) is the benchmark suite. Neither has been run end-to-end yet.
+7. **Suites.** `data/tiny.json` (12 synthetic cases, all five categories) is the capability smoke suite — run it with `python eval_tiny.py --llm --judge`. LoCoMo (1,986 questions) is the benchmark suite and has not been run.
 
 ## 15. Citation
 

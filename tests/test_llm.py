@@ -10,10 +10,15 @@ class StubCompletions:
     def __init__(self, content: str | None = "pong") -> None:
         self.content = content
         self.kwargs: dict | None = None
+        self.calls: list[dict] = []
 
     def create(self, **kwargs):
+        self.calls.append(kwargs)
         self.kwargs = kwargs
-        message = SimpleNamespace(content=self.content)
+        content = self.content
+        if isinstance(self.content, list):
+            content = self.content.pop(0) if self.content else None
+        message = SimpleNamespace(content=content)
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
 
@@ -82,3 +87,14 @@ def test_complete_rejects_empty_messages_and_empty_content() -> None:
     empty_client, _ = make_client(content="  ")
     with pytest.raises(ValueError, match="empty content"):
         empty_client.complete([{"role": "user", "content": "ping"}])
+
+
+def test_complete_retries_with_larger_budget_on_empty_content() -> None:
+    client, stub = make_client(content=["", "thinking done"])
+    stub.completions.content = ["", "thinking done"]
+
+    result = client.complete([{"role": "user", "content": "ping"}])
+
+    assert result == "thinking done"
+    assert stub.completions.calls[0]["max_tokens"] == 256
+    assert stub.completions.calls[1]["max_tokens"] == 1024

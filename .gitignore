@@ -35,6 +35,7 @@ data/longmemeval*.json
 *.db
 cache/
 outputs/
+outputs_*.json
 
 # OS / editor
 .DS_Store
