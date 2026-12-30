@@ -139,6 +139,26 @@ class LLMConfig:
         )
 
     @classmethod
+    def sarvam(
+        cls,
+        api_key: str | None = None,
+        model: str = "deepseekv4.1-flash-1017",
+    ) -> LLMConfig:
+        """Preset for Sarvam (api.sarvam.ai/v2, OpenAI-compatible).
+
+        Default model is Sarvam's DeepSeek-V4.1 flash tier: cheapest usable
+        tier on their /v2/models list that kept full extraction coverage in
+        testing (gemma4 dropped refs; glm tiers excluded by preference).
+        """
+        return cls(
+            provider="sarvam",
+            base_url="https://api.sarvam.ai/v2",
+            api_key=api_key or os.getenv("SARVAM_API_KEY"),
+            model=model,
+            timeout_seconds=120.0,
+        )
+
+    @classmethod
     def local_lfm3(
         cls,
         base_url: str = "http://localhost:8000/v1",
@@ -201,14 +221,17 @@ class RetrievalConfig:
     """Parameters governing RRF anchor fusion and intent-guided beam traversal."""
 
     rrf_k: int = 60
-    anchor_top_k: int = 10
+    # Decompose-measured on LoCoMo conv0 (2026-12-30): 10 anchors / 15 context
+    # nodes cap beam recall (.52 single-hop); 30/50 raises it to .71. Budget
+    # 200 vs 1000 made no difference, so the lever is width, not budget.
+    anchor_top_k: int = 30
     max_depth: int = 5
     traversal_budget: int = 200
     beam_width: int = 16
     gamma: float = 0.85  # Hop decay factor in (0, 1]
     lambda_1: float = 1.0  # Structural alignment weight phi(type(e_ij), T_q)
     lambda_2: float = 1.0  # Query semantic similarity weight sim(n_j, q)
-    max_context_nodes: int = 15
+    max_context_nodes: int = 50
     intent_priors: Mapping[str, Mapping[EdgeType, float]] = field(
         default_factory=lambda: {
             intent: dict(weights) for intent, weights in DEFAULT_INTENT_PRIORS.items()

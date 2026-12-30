@@ -97,6 +97,30 @@ def test_ingest_session_handles_shared_session_timestamp():
     assert [n.attributes["ref"] for n in nodes] == ["s1u1", "s1u2", "s1u3"]
 
 
+def test_ingest_events_from_preextracted_events():
+    from magma.ingest import ingest_events
+    from magma.extract import ExtractedEvent
+
+    graph = MemoryGraph()
+    extracted = {
+        "D1:1": [ExtractedEvent("Melanie moved to Kyoto.", ("Melanie", "Kyoto"))],
+        "D1:2": [ExtractedEvent("Melanie plays violin.", ("Melanie",))],
+    }
+    utterances = [
+        {"dia_id": "D1:1", "speaker": "Melanie", "text": "I moved to Kyoto."},
+        {"dia_id": "D1:2", "speaker": "Melanie", "text": "I play violin."},
+    ]
+
+    nodes = ingest_events(
+        graph, make_embedder(), extracted, utterances, timestamp=1_000
+    )
+
+    assert len(nodes) == 2
+    assert graph.has_edge(nodes[0].id, nodes[1].id, EdgeType.TEMPORAL)
+    assert graph.get_entity("Kyoto") is not None
+    assert nodes[0].attributes["ref"] == "D1:1"
+
+
 def test_consolidate_adds_causal_links_with_evidence():
     graph = MemoryGraph()
     embedder = make_embedder()

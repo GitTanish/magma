@@ -382,6 +382,19 @@ Planned metrics:
 
 The tiny suite has been run end-to-end once with a live LLM (Groq `openai/gpt-oss-120b` answering and judging): every category scored 1.0 F1 / 1.0 judge / 1.0 evidence recall. n=12 synthetic cases covering 12 utterances — the suite saturates and discriminates nothing. Treat it as a wiring proof, not a result. No benchmark evaluation (LoCoMo/LongMemEval) has been run.
 
+### Decomposition measurement (conv0 only)
+
+`decompose.py` measures stages separately (extraction → anchors → beam → answer) on cached extraction with the local MiniLM embedder; no API spend. Current graph has **no causal edges** (consolidation not run) and 9/19 sessions fell back to heuristic extraction, so numbers are directional, single-conversation only:
+
+| Category | Anchor recall@30 | Beam recall (50-node context) |
+|---|---|---|
+| Single-hop | 0.650 | 0.707 |
+| Multi-hop | 0.401 | 0.471 |
+| Temporal | 0.595 | 0.622 |
+| Open-domain | 0.385 | 0.410 |
+
+Measured levers: anchor width 10→30 and context 15→50 nodes raised beam recall substantially (single-hop .52→.71); traversal budget 200→1000 had no effect; hash embedder ≈ MiniLM except multi-hop. Defaults in `RetrievalConfig` were set from this measurement.
+
 ### Protocol
 
 Graders, retrieval, and QA are **Implemented** (`magma/eval.py`, `magma/retrieve.py`, `magma/answer.py`).

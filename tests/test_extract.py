@@ -53,6 +53,34 @@ def test_llm_extraction_rejects_empty_content():
         extract_events("hello", llm=llm)
 
 
+def test_extract_session_batches_by_ref():
+    from magma.extract import extract_session
+
+    llm = StubLLM(
+        '{"D1:1": [{"content": "Caroline greeted Melanie.", "entities": ["Caroline", "Melanie"]}], '
+        '"D1:2": [{"content": "Melanie has been well.", "entities": ["Melanie"]}]}'
+    )
+    utterances = [
+        {"dia_id": "D1:1", "speaker": "Caroline", "text": "Hey Mel!"},
+        {"dia_id": "D1:2", "speaker": "Melanie", "text": "I have been well."},
+    ]
+
+    result = extract_session(utterances, llm=llm)
+
+    assert result["D1:1"][0].content == "Caroline greeted Melanie."
+    assert result["D1:2"][0].entities == ("Melanie",)
+
+
+def test_extract_session_rejects_unknown_refs_and_bad_json():
+    from magma.extract import extract_session
+
+    utterances = [{"dia_id": "D1:1", "speaker": "A", "text": "hi"}]
+    with pytest.raises(ValueError, match="unknown"):
+        extract_session(utterances, llm=StubLLM('{"D9:9": []}'))
+    with pytest.raises(ValueError, match="extract"):
+        extract_session(utterances, llm=StubLLM("nope"))
+
+
 def test_heuristic_fallback_keeps_utterance_and_speaker():
     events = extract_events("I moved to Kyoto last April.", speaker="Melanie")
 

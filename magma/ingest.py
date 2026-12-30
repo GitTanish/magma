@@ -30,6 +30,54 @@ _SYSTEM = (
 )
 
 
+def ingest_events(
+    graph: MemoryGraph,
+    embedder: Embedder,
+    extracted: dict[str, list],
+    utterances: list[dict],
+    *,
+    timestamp: float,
+    vectors: list | None = None,
+) -> list[MemoryNode]:
+    """Append pre-extracted events utterance by utterance (1s offsets).
+
+    ``vectors`` optionally supplies embeddings aligned with the flattened
+    events (utterance order, then extraction order) so callers can batch-embed
+    instead of paying one embedder call per event.
+    """
+    nodes: list[MemoryNode] = []
+    flat_index = 0
+    for index, utterance in enumerate(utterances):
+        ref = utterance.get("dia_id") or utterance.get("ref")
+        speaker = utterance.get("speaker")
+        text = utterance.get("text", "")
+        for sub_index, event in enumerate(extracted.get(ref, [])):
+            attributes: dict[str, Any] = {
+                "source_text": text,
+                "ref_index": sub_index,
+            }
+            if speaker:
+                attributes["speaker"] = speaker
+            if ref:
+                attributes["ref"] = ref
+            if vectors is not None:
+                embedding = vectors[flat_index]
+                flat_index += 1
+            else:
+                embedding = embedder.embed(event.content)
+            node = graph.append_event(
+                event.content,
+                timestamp=float(timestamp) + index * 1.0 + sub_index * _EPSILON,
+                embedding=embedding,
+                attributes=attributes,
+            )
+            nodes.append(node)
+            for name in event.entities:
+                entity = graph.add_entity(name)
+                graph.link_entity(node.id, entity.id)
+    return nodes
+
+
 def ingest_text(
     graph: MemoryGraph,
     embedder: Embedder,
