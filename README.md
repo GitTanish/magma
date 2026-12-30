@@ -407,7 +407,25 @@ Graders, retrieval, and QA are **Implemented** (`magma/eval.py`, `magma/retrieve
 6. **Calibration before optimization.** A human spot-check of judge labels on a sample precedes any judge-based tuning. Uncalibrated judge numbers are treated as untrusted.
 7. **Suites.** `data/tiny.json` (12 synthetic cases, all five categories) is the capability smoke suite — run it with `python eval_tiny.py --llm --judge`. LoCoMo (1,986 questions) is the benchmark suite and has not been run.
 
-## 15. Citation
+## 15. Future scope
+
+Explicitly out of the current build. Each item states what "done" means before it can move to Implemented.
+
+| # | Item | Done when | Cost class |
+|---|---|---|---|
+| 1 | Consolidation in decomposition | `decompose.py` runs causal consolidation and reports the multi-hop delta with vs without causal edges (paper ablation: judge .644 → .700) | Paid (LLM) |
+| 2 | Extraction robustness | 0/19 session fallbacks on conv0 with the chosen provider; provider choice (Groq `gpt-oss-120b` vs Sarvam `deepseekv4.1-flash-1017`) measured on events/utterance + downstream recall, not assumed | Paid (LLM) |
+| 3 | Answer-stage decomposition | `--answer` reports retrieved-context vs oracle-context F1/judge per category, separating retrieval loss from answering loss | Paid (LLM) |
+| 4 | Full LoCoMo run | All 10 conversations / 1,986 questions through `decompose.py` + answer grading; per-category F1, BLEU-1, judge, evidence recall, tokens/query, latency | Paid (LLM) |
+| 5 | LongMemEval run | Same harness on LongMemEval histories; per-type accuracy vs full-context baseline | Paid (LLM) |
+| 6 | Judge calibration | Human spot-check of ≥30 judge labels; agreement reported before any judge-based tuning | Human time |
+| 7 | Ablation harness | Paper Table 4/5 replicas: w/o adaptive policy, w/o causal, w/o temporal, w/o entity, single-graph variants | Mixed |
+| 8 | Relative-date normalization | `parse_time_range` resolves "last spring" / "after the wedding" against session timestamps, not explicit month+year only | Free (local) |
+| 9 | Entity alias resolution | "Melanie" / "Mel" / "my sister" resolve to one entity at consolidation; false-merge guard for same-name different people | Mixed |
+| 10 | Persistent vector/keyword indexes | Anchor search over an index instead of scanning all events (current scan is fine at ≤10³ events, not at 10⁵) | Free (local) |
+| 11 | Demo | `demo.py`: build tiny memory, ask questions, print retrieved subgraph + linearized context | Free (offline mode) |
+
+## 16. Citation
 
 ```bibtex
 @inproceedings{jiang-etal-2026-magma,
@@ -425,7 +443,7 @@ Graders, retrieval, and QA are **Implemented** (`magma/eval.py`, `magma/retrieve
 }
 ```
 
-## 16. License
+## 17. License
 
 MIT. See [LICENSE](LICENSE).
 
